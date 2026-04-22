@@ -200,16 +200,25 @@
             },
             //获取当前mv的url
             getMvUrl() {
-                this.$http.get('mv/url', {params: {id: this.curMvId}}).then(res => {
-                    this.mvUrl = res.data.data.url
+                this.$http.get('/mv/url', {params: {id: this.curMvId}}).then(res => {
+                    if (res.data && res.data.data) {
+                        this.mvUrl = res.data.data.url
+                    }
+                }).catch(err => {
+                    console.error('获取MV URL失败:', err)
                 })
             },
             //获取当前mv的评论数据
             getMvCommentList() {
-                this.$http.get('comment/mv', {params: this.queryInfo}).then(res => {
-                    this.mvCommentList = res.data.comments
-                    this.commentTotal = res.data.total
-                    this.mvHotComment = res.data.hotComments
+                this.$http.get('/comment/mv', {params: this.queryInfo}).then(res => {
+                    this.mvCommentList = res.data.comments || []
+                    this.commentTotal = res.data.total || 0
+                    this.mvHotComment = res.data.hotComments || []
+                }).catch(err => {
+                    console.error('获取MV评论失败:', err)
+                    this.mvCommentList = []
+                    this.commentTotal = 0
+                    this.mvHotComment = []
                 })
             },
             //分页插件页数改变
@@ -219,8 +228,11 @@
             },
             //获取相关的mv
             getSimiMvs() {
-                this.$http.get('simi/mv', {params: {mvid: this.curMvId}}).then(res => {
-                    this.simiMvList = res.data.mvs
+                this.$http.get('/simi/mv', {params: {mvid: this.curMvId}}).then(res => {
+                    this.simiMvList = res.data.mvs || []
+                }).catch(err => {
+                    console.error('获取相关MV失败:', err)
+                    this.simiMvList = []
                 })
             },
             //跳转推荐mv界面
