@@ -201,8 +201,12 @@
             },
             //获取当前的url
             getVideoUrl() {
-                this.$http.get('video/url', {params: {id: this.curVideoId}}).then(res => {
-                    this.videoUrl = res.data.urls[0].url
+                this.$http.get('/video/url', {params: {id: this.curVideoId}}).then(res => {
+                    if (res.data && res.data.urls && res.data.urls.length > 0) {
+                        this.videoUrl = res.data.urls[0].url
+                    }
+                }).catch(err => {
+                    console.error('获取视频URL失败:', err)
                 })
             },
             //获取当前mv的评论数据

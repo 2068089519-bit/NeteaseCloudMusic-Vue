@@ -89,8 +89,8 @@
             <el-row style="width: 209px;background-color: white">
                 <el-col :span="8">
                     <!--点击左下角角标 跳转歌曲详情界面-->
-                    <img :src="music.al.picUrl" alt="" @click="toMusicDetailPage"
-                         style="width: 60px;height: 63px;cursor:pointer;">
+                    <img :src="music.al.picUrl || 'imgs/logo.png'" alt="" @click="toMusicDetailPage"
+                         style="width: 60px;height: 63px;cursor:pointer;border-radius: 5px;">
                 </el-col>
                 <el-col :span="16">
                     <p style="height: 8px;font-size: 10px;">{{music.name}}</p>
