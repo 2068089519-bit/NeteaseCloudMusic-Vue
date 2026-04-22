@@ -75,8 +75,20 @@
 
             <!--最新音乐-->
             <el-row style="margin-top: 25px;">
+                <!--加载状态-->
+                <el-col :span="24" v-if="newMusicLoading">
+                    <el-row type="flex" justify="center">
+                        <i class="el-icon-loading" style="font-size: 30px;color: #c62f2f;"></i>
+                    </el-row>
+                </el-col>
+                <!--空状态-->
+                <el-col :span="24" v-else-if="newMusicList.length === 0 && !newMusicLoading">
+                    <el-row type="flex" justify="center" style="color: #909399;">
+                        <span>暂无最新音乐数据</span>
+                    </el-row>
+                </el-col>
                 <!--左侧-->
-                <el-col :span="12">
+                <el-col :span="12" v-else>
                     <el-table :data="newMusicList.slice(0,5)" stripe @row-dblclick="dblclickPlayMusic"
                               :show-header="false">
                         <el-table-column type="index">
@@ -90,14 +102,14 @@
                                 <i class="el-icon-video-play" @click="changeUrl(scope.row.id)"
                                    style="position: absolute;font-size: 25px;top: 35px;left:35px;z-index: 10;cursor:pointer;"></i>
 
-                                <el-image :src="scope.row.picUrl" @click="changeUrl(scope.row.id)"
+                                <el-image :src="getPicUrl(scope.row)" @click="changeUrl(scope.row.id)"
                                           style="width: 75px;height: 75px;cursor:pointer;"></el-image>
                                 <span style="position: absolute;top: 25px;font-size: 15px;font-weight: 500">
                                     {{scope.row.name}}
                                 </span>
                                 <span @click="toSingerPage(scope.row)"
                                       style="cursor:pointer;position: absolute;bottom: 25px;font-size: 12px;font-weight: 500">
-                                    {{scope.row.song.artists[0].name}}
+                                    {{getArtistName(scope.row)}}
                                 </span>
                             </template>
                         </el-table-column>
@@ -105,7 +117,7 @@
                 </el-col>
 
                 <!--右侧-->
-                <el-col :span="12">
+                <el-col :span="12" v-else>
                     <el-table :data="newMusicList.slice(5)" @row-dblclick="dblclickPlayMusic" stripe
                               :show-header="false">
                         <el-table-column type="index">
@@ -115,7 +127,7 @@
                         </el-table-column>
                         <el-table-column>
                             <template scope="scope">
-                                <el-image :src="scope.row.picUrl" @click="changeUrl(scope.row.id)"
+                                <el-image :src="getPicUrl(scope.row)" @click="changeUrl(scope.row.id)"
                                           style="width: 75px;height: 75px;cursor:pointer;"></el-image>
                                 <i class="el-icon-video-play" @click="changeUrl(scope.row.id)"
                                    style="position: absolute;font-size: 25px;top: 35px;left:35px;z-index: 10;cursor:pointer;"></i>
@@ -126,7 +138,7 @@
 
                                 <span @click="toSingerPage(scope.row)"
                                       style="cursor:pointer;position: absolute;bottom: 25px;font-size: 12px;font-weight: 500">
-                                    {{scope.row.song.artists[0].name}}
+                                    {{getArtistName(scope.row)}}
                                 </span>
                             </template>
                         </el-table-column>
@@ -153,7 +165,9 @@
                 //独家放送的信息
                 privateList: [],
                 //最新音乐的推送列表
-                newMusicList: []
+                newMusicList: [],
+                //最新音乐加载状态
+                newMusicLoading: true
 
             }
         },
@@ -228,9 +242,60 @@
             },
             //推荐最新音乐
             getNewMusicList() {
+                this.newMusicLoading = true
                 this.$http.get('personalized/newsong').then(res => {
-                    this.newMusicList = res.data.result
+                    this.newMusicList = res.data.result || []
+                    this.newMusicLoading = false
+                }).catch(err => {
+                    console.error('获取最新音乐失败:', err)
+                    this.newMusicLoading = false
+                    this.newMusicList = []
                 })
+            },
+            //获取歌曲封面URL
+            getPicUrl(row) {
+                if (row.album && row.album.picUrl) {
+                    return row.album.picUrl
+                }
+                if (row.picUrl) {
+                    return row.picUrl
+                }
+                if (row.song && row.song.album && row.song.album.picUrl) {
+                    return row.song.album.picUrl
+                }
+                return ''
+            },
+            //获取歌手名称
+            getArtistName(row) {
+                if (row.artists && row.artists.length > 0) {
+                    return row.artists[0].name
+                }
+                if (row.ar && row.ar.length > 0) {
+                    return row.ar[0].name
+                }
+                if (row.song && row.song.artists && row.song.artists.length > 0) {
+                    return row.song.artists[0].name
+                }
+                if (row.song && row.song.ar && row.song.ar.length > 0) {
+                    return row.song.ar[0].name
+                }
+                return '未知歌手'
+            },
+            //获取歌手ID
+            getArtistId(row) {
+                if (row.artists && row.artists.length > 0) {
+                    return row.artists[0].id
+                }
+                if (row.ar && row.ar.length > 0) {
+                    return row.ar[0].id
+                }
+                if (row.song && row.song.artists && row.song.artists.length > 0) {
+                    return row.song.artists[0].id
+                }
+                if (row.song && row.song.ar && row.song.ar.length > 0) {
+                    return row.song.ar[0].id
+                }
+                return null
             },
             //双击播放音乐
             dblclickPlayMusic(row) {
@@ -238,7 +303,10 @@
             },
             //点击歌手名跳转歌手详细页面
             toSingerPage(row) {
-                this.$router.push('/singer/' + row.song.artists[0].id)
+                const artistId = this.getArtistId(row)
+                if (artistId) {
+                    this.$router.push('/singer/' + artistId)
+                }
             }
         }
     }

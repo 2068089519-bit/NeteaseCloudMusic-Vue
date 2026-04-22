@@ -25,8 +25,20 @@
         </el-header>
 
         <el-main style="margin-top: 25px;">
+            <!--加载状态-->
+            <el-row v-if="loading" type="flex" justify="center" style="margin-top: 50px;">
+                <i class="el-icon-loading" style="font-size: 30px;color: #c62f2f;"></i>
+            </el-row>
+            <!--空状态-->
+            <el-row v-else-if="mvList.length === 0" type="flex" justify="center" style="margin-top: 50px;">
+                <el-card style="width: 400px;text-align: center;">
+                    <i class="el-icon-video-camera" style="font-size: 48px;color: #909399;"></i>
+                    <p style="margin-top: 20px;font-size: 16px;color: #606266;">暂无MV内容</p>
+                    <p style="margin-top: 10px;font-size: 14px;color: #909399;">请尝试切换其他分类</p>
+                </el-card>
+            </el-row>
 
-            <el-row :gutter="10">
+            <el-row v-else :gutter="10">
 
                 <el-col :span="4" v-for="(item,index) in mvList" style="margin-top: 20px;position:relative;"
                         :key="index">
@@ -98,6 +110,8 @@
                 ],
                 //mv数据
                 mvList: [],
+                //加载状态
+                loading: true,
                 //上一次点击的语种分类(默认的是type-1)
                 prevClickArea: 'area-1',
                 //上一次点击的语种分类(默认的是type-1)
@@ -113,9 +127,14 @@
         methods: {
             //获取Mv数据
             getMvList() {
+                this.loading = true
                 this.$http.get('/mv/all', {params: this.queryInfo}).then(res => {
-                    this.mvList = res.data.data
-                    console.log(this.mvList)
+                    this.mvList = res.data.data || []
+                    this.loading = false
+                }).catch(err => {
+                    console.error('获取MV列表失败:', err)
+                    this.mvList = []
+                    this.loading = false
                 })
             },
             //分页插件页数改变
