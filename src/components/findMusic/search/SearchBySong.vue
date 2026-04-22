@@ -1,7 +1,19 @@
 <template>
     <div style="margin-bottom: 75px">
+        <!--加载状态-->
+        <el-row v-if="loading" type="flex" justify="center" style="margin-top: 50px;">
+            <i class="el-icon-loading" style="font-size: 30px;color: #c62f2f;"></i>
+        </el-row>
+        <!--空状态-->
+        <el-row v-else-if="songList.length === 0" type="flex" justify="center" style="margin-top: 50px;">
+            <el-card style="width: 400px;text-align: center;">
+                <i class="el-icon-search" style="font-size: 48px;color: #909399;"></i>
+                <p style="margin-top: 20px;font-size: 16px;color: #606266;">没有搜到该相关</p>
+                <p style="margin-top: 10px;font-size: 14px;color: #909399;">请尝试其他关键词</p>
+            </el-card>
+        </el-row>
         <!--歌曲列表-->
-        <el-table :data="songList" ref="playTable" highlight-current-row border stripe
+        <el-table v-else :data="songList" ref="playTable" highlight-current-row border stripe
                   style="cursor: context-menu;" @row-dblclick="playMusic">
 
             <el-table-column label="#" type="index">
@@ -33,7 +45,7 @@
 
         </el-table>
         <!--分页-->
-        <el-pagination
+        <el-pagination v-if="songList.length > 0"
                 layout="prev, pager, next" :page-size="queryInfo.limit"
                 :total="songTotal" @current-change="handleCurrentChange">
         </el-pagination>
@@ -63,6 +75,8 @@
                 songList: [],
                 //父组件当前播放的音乐的id
                 curId: parseInt(window.localStorage.getItem('curPlayMusicId')),
+                //加载状态
+                loading: true
             }
         },
         created() {
@@ -75,26 +89,38 @@
         },
         methods: {
             getSearchResult() {
+                this.loading = true
                 this.$http.get('/search', {params: this.queryInfo}).then(res => {
-                    this.songList = res.data.result.songs
-                    this.songTotal = res.data.result.songCount
-                    //处理时长dt
-                    this.songList.forEach(item => {
-                        var time = item.duration / 1000
-                        //分钟
-                        var minute = time / 60;
-                        var minutes = parseInt(minute);
-                        if (minutes < 10) {
-                            minutes = "0" + minutes;
-                        }
-                        //秒
-                        var second = time % 60;
-                        var seconds = Math.round(second);
-                        if (seconds < 10) {
-                            seconds = "0" + seconds;
-                        }
-                        item.duration = `${minutes}:${seconds}`;
-                    })
+                    if (res.data.result && res.data.result.songs) {
+                        this.songList = res.data.result.songs
+                        this.songTotal = res.data.result.songCount
+                        //处理时长dt
+                        this.songList.forEach(item => {
+                            var time = item.duration / 1000
+                            //分钟
+                            var minute = time / 60;
+                            var minutes = parseInt(minute);
+                            if (minutes < 10) {
+                                minutes = "0" + minutes;
+                            }
+                            //秒
+                            var second = time % 60;
+                            var seconds = Math.round(second);
+                            if (seconds < 10) {
+                                seconds = "0" + seconds;
+                            }
+                            item.duration = `${minutes}:${seconds}`;
+                        })
+                    } else {
+                        this.songList = []
+                        this.songTotal = 0
+                    }
+                    this.loading = false
+                }).catch(err => {
+                    console.error('搜索歌曲失败:', err)
+                    this.songList = []
+                    this.songTotal = 0
+                    this.loading = false
                 })
             },
             //双击歌曲添加数据进去,并循环播放(向父组件传递参数)

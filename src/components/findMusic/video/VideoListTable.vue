@@ -14,8 +14,27 @@
         </el-header>
 
         <el-main>
-
-            <el-row :gutter="10">
+            <!--加载状态-->
+            <el-row v-if="loading" type="flex" justify="center" style="margin-top: 50px;">
+                <i class="el-icon-loading" style="font-size: 30px;color: #c62f2f;"></i>
+            </el-row>
+            <!--未登录提示-->
+            <el-row v-else-if="!isLoggedIn" type="flex" justify="center" style="margin-top: 50px;">
+                <el-card style="width: 400px;text-align: center;">
+                    <i class="el-icon-warning-outline" style="font-size: 48px;color: #E6A23C;"></i>
+                    <p style="margin-top: 20px;font-size: 16px;color: #606266;">需要登录后才能查看视频内容</p>
+                    <el-button type="danger" style="margin-top: 15px;" @click="handleLogin">立即登录</el-button>
+                </el-card>
+            </el-row>
+            <!--空状态-->
+            <el-row v-else-if="videoList.length === 0" type="flex" justify="center" style="margin-top: 50px;">
+                <el-card style="width: 400px;text-align: center;">
+                    <i class="el-icon-video-camera" style="font-size: 48px;color: #909399;"></i>
+                    <p style="margin-top: 20px;font-size: 16px;color: #606266;">暂无视频内容</p>
+                </el-card>
+            </el-row>
+            <!--视频列表-->
+            <el-row v-else :gutter="10">
 
                 <el-col :span="4" v-for="(item,index) in videoList" style="margin-top: 20px;position:relative;"
                         :key="index">
@@ -43,7 +62,7 @@
                 </el-col>
             </el-row>
             <!--分页-->
-            <el-pagination
+            <el-pagination v-if="videoList.length > 0"
                     layout="prev, next" @current-change="handleCurrentChange">
             </el-pagination>
 
@@ -65,22 +84,27 @@
                     offset: 0
                 },
                 //视频列表
-                videoList: [
-                    {
-                        data: {
-                            title: ''
-                        }
-                    }
-                ]
+                videoList: [],
+                //加载状态
+                loading: true,
+                //是否已登录
+                isLoggedIn: false
             }
         },
         created() {
+            //检查登录状态
+            this.checkLoginStatus()
             //获取视频标签
             this.getVideoTags()
             //获取视频信息
             this.getVideoList()
         },
         methods: {
+            //检查登录状态
+            checkLoginStatus() {
+                const userInfo = window.localStorage.getItem('currentUserInfo')
+                this.isLoggedIn = userInfo !== null && userInfo !== 'null'
+            },
             getVideoTags() {
                 this.$http.get('video/group/list').then(res => {
                     this.tags = res.data.data
@@ -89,13 +113,26 @@
             showTagDialog() {
                 this.tagDialogTableVisible = true
             },
+            //打开登录弹窗
+            handleLogin() {
+                this.$root.$emit('openLoginDialog')
+            },
             getVideoList() {
-                if (window.localStorage.getItem('currentUserInfo') === 'null') {
-                    return this.$message.error('需要登录获取视频数据!')
+                this.checkLoginStatus()
+                if (!this.isLoggedIn) {
+                    this.loading = false
+                    this.videoList = []
+                    return
                 }
 
+                this.loading = true
                 this.$http.get('video/group', {params: this.queryInfo}).then(res => {
-                    this.videoList = res.data.datas
+                    this.videoList = res.data.datas || []
+                    this.loading = false
+                }).catch(err => {
+                    console.error('获取视频列表失败:', err)
+                    this.videoList = []
+                    this.loading = false
                 })
             },
             //跳转视频播放页

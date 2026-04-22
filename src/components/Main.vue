@@ -382,6 +382,10 @@ import { initUsers, login, register, logout as logoutService } from '../utils/us
             if (this.currentUserInfo !== null) {
                 this.getUserPrivatePlayList()
             }
+            //监听子组件触发的登录对话框事件
+            this.$root.$on('openLoginDialog', () => {
+                this.loginDialogVisible = true;
+            });
         },
         methods: {
             //设置当前播放url

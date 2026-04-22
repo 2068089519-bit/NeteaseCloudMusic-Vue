@@ -1,6 +1,18 @@
 <template>
     <div style="margin-bottom: 75px;">
-        <el-row :gutter="10">
+        <!--加载状态-->
+        <el-row v-if="loading" type="flex" justify="center" style="margin-top: 50px;">
+            <i class="el-icon-loading" style="font-size: 30px;color: #c62f2f;"></i>
+        </el-row>
+        <!--空状态-->
+        <el-row v-else-if="videoList.length === 0" type="flex" justify="center" style="margin-top: 50px;">
+            <el-card style="width: 400px;text-align: center;">
+                <i class="el-icon-search" style="font-size: 48px;color: #909399;"></i>
+                <p style="margin-top: 20px;font-size: 16px;color: #606266;">没有搜到该相关</p>
+                <p style="margin-top: 10px;font-size: 14px;color: #909399;">请尝试其他关键词</p>
+            </el-card>
+        </el-row>
+        <el-row v-else :gutter="10">
 
             <el-col :span="4" v-for="(item,index) in videoList" style="margin-top: 20px;position:relative;"
                     :key="index">
@@ -28,7 +40,7 @@
             </el-col>
         </el-row>
         <!--分页-->
-        <el-pagination style="display: block;width: 20%;margin: 15px auto"
+        <el-pagination v-if="videoList.length > 0" style="display: block;width: 20%;margin: 15px auto"
                        layout="prev, pager, next" :page-size="queryInfo.limit"
                        :total="videoTotal" @current-change="handleCurrentChange">
         </el-pagination>
@@ -55,6 +67,8 @@
                 videoTotal: 0,
                 //歌曲数的结果集
                 videoList: [],
+                //加载状态
+                loading: true
             }
         },
         created() {
@@ -63,9 +77,21 @@
         methods: {
             //查询搜索的视频结果集
             getVideoResult() {
+                this.loading = true
                 this.$http.get('/search', {params: this.queryInfo}).then(res => {
-                    this.videoList = res.data.result.videos
-                    this.videoTotal = res.data.result.videoCount
+                    if (res.data.result && res.data.result.videos) {
+                        this.videoList = res.data.result.videos
+                        this.videoTotal = res.data.result.videoCount
+                    } else {
+                        this.videoList = []
+                        this.videoTotal = 0
+                    }
+                    this.loading = false
+                }).catch(err => {
+                    console.error('搜索视频失败:', err)
+                    this.videoList = []
+                    this.videoTotal = 0
+                    this.loading = false
                 })
             },
             //跳转视频播放页

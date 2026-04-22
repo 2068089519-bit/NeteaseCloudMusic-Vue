@@ -1,6 +1,18 @@
 <template>
     <div style="margin-bottom: 75px;">
-        <el-row v-for="(item,index) in playList" style="margin-top: 25px;">
+        <!--加载状态-->
+        <el-row v-if="loading" type="flex" justify="center" style="margin-top: 50px;">
+            <i class="el-icon-loading" style="font-size: 30px;color: #c62f2f;"></i>
+        </el-row>
+        <!--空状态-->
+        <el-row v-else-if="playList.length === 0" type="flex" justify="center" style="margin-top: 50px;">
+            <el-card style="width: 400px;text-align: center;">
+                <i class="el-icon-search" style="font-size: 48px;color: #909399;"></i>
+                <p style="margin-top: 20px;font-size: 16px;color: #606266;">没有搜到该相关</p>
+                <p style="margin-top: 10px;font-size: 14px;color: #909399;">请尝试其他关键词</p>
+            </el-card>
+        </el-row>
+        <el-row v-else v-for="(item,index) in playList" style="margin-top: 25px;">
             <el-col :span="18" :offset="4" @click.native="toPlayListPage(item.id)"
                     :style="index % 2 === 0 ? 'background: rgb(245,245,247)' : ''">
                 <el-image :src="item.coverImgUrl" style="width: 100px;height: 100px;"></el-image>
@@ -10,7 +22,7 @@
             </el-col>
         </el-row>
         <!--分页-->
-        <el-pagination style="display: block;width: 20%;margin: 15px auto"
+        <el-pagination v-if="playList.length > 0" style="display: block;width: 20%;margin: 15px auto"
                        layout="prev, pager, next" :page-size="queryInfo.limit"
                        :total="playListTotal" @current-change="handleCurrentChange">
         </el-pagination>
@@ -37,6 +49,8 @@
                 playListTotal: 0,
                 //歌曲数的结果集
                 playList: [],
+                //加载状态
+                loading: true
             }
         },
         created() {
@@ -45,9 +59,21 @@
         methods: {
             //查询搜索的歌手结果集
             getPlayListResult() {
+                this.loading = true
                 this.$http.get('/search', {params: this.queryInfo}).then(res => {
-                    this.playList = res.data.result.playlists
-                    this.playListTotal = res.data.result.playlistCount
+                    if (res.data.result && res.data.result.playlists) {
+                        this.playList = res.data.result.playlists
+                        this.playListTotal = res.data.result.playlistCount
+                    } else {
+                        this.playList = []
+                        this.playListTotal = 0
+                    }
+                    this.loading = false
+                }).catch(err => {
+                    console.error('搜索歌单失败:', err)
+                    this.playList = []
+                    this.playListTotal = 0
+                    this.loading = false
                 })
             },
             //分页插件页数改变
