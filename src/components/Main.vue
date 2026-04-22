@@ -132,6 +132,11 @@
 
                     <img src="imgs/shutUp.png" v-else alt="" @click="silence" class="laba">
 
+                    <!--显示歌词按钮-->
+                    <span class="lyric-btn" @click="showLyricPanel" style="position: absolute;top: 10px;right: 18%;cursor:pointer;font-size: 14px;color: #606266;padding: 2px 8px;border-radius: 4px;transition: all 0.3s;">
+                        歌词
+                    </span>
+
                     <img src="imgs/songList.png" alt="" @click="showRightPlayList"
                          style="position: absolute;top: 10px;right: 9%;cursor:pointer;">
 
@@ -174,6 +179,34 @@
             </el-table>
 
 
+        </el-dialog>
+
+        <!--歌词显示面板-->
+        <el-dialog :modal="true" :show-close="true"
+                   title="歌词"
+                   :visible.sync="showLyricDialog"
+                   width="600px"
+                   center
+                   :close-on-click-modal="true">
+            <div class="lyric-container">
+                <div class="song-info">
+                    <img :src="music.al.picUrl || 'imgs/logo.png'" alt="" class="song-cover">
+                    <div class="song-details">
+                        <h3 class="song-name">{{music.name || '暂无歌曲'}}</h3>
+                        <p class="song-artist">{{music.ar && music.ar.length > 0 ? music.ar[0].name : '未知歌手'}}</p>
+                    </div>
+                </div>
+                <div class="lyric-scroll" ref="lyricScroll">
+                    <ul ref="lyricList" :style="{marginTop: lyricMarginTop + 'px'}">
+                        <li v-for="(item, i) in lrcObject"
+                            :key="i"
+                            :class="{active: lyricIndex === i}"
+                            class="lyric-line">
+                            {{item.c}}
+                        </li>
+                    </ul>
+                </div>
+            </div>
         </el-dialog>
 
         <!--登录界面的弹出-->
@@ -364,7 +397,13 @@ import { initUsers, login, register, logout as logoutService } from '../utils/us
                 //当前用户的歌单
                 currentUserPlayList: [],
                 //搜索条件
-                searchData: '前前前世'
+                searchData: '前前前世',
+                //歌词相关
+                showLyricDialog: false,
+                currentLyric: '',
+                lrcObject: [],
+                lyricIndex: 0,
+                lyricMarginTop: 0
             }
         },
         watch: {
@@ -373,6 +412,24 @@ import { initUsers, login, register, logout as logoutService } from '../utils/us
                 // window.localStorage.setItem('curPlayMusicId',newVal);
                 //使用定义好的方法设置新的localstorage中的值 main.js中定义
                 this.resetSetItem('curPlayMusicId', newVal);
+                //当音乐id变化时，重新获取歌词
+                if (this.showLyricDialog) {
+                    this.getMusicLrc();
+                }
+            },
+            //监听音乐播放进度，更新歌词高亮和滚动
+            musicDuration(newVal) {
+                if (!this.showLyricDialog || this.lrcObject.length === 0) return;
+                
+                //更新歌词高亮索引
+                this.updateLyricIndex();
+                
+                //计算歌词滚动位置
+                if (this.lyricIndex > 3) {
+                    this.lyricMarginTop = (this.lyricIndex - 3) * -35;
+                } else {
+                    this.lyricMarginTop = 0;
+                }
             }
         },
         created() {
@@ -637,6 +694,89 @@ import { initUsers, login, register, logout as logoutService } from '../utils/us
                     //调用子类的方法 实现搜索响应式
                     this.$refs.child.toSingSearchPage()
                 }
+            },
+            //显示歌词面板
+            showLyricPanel() {
+                if (this.curId === 0) {
+                    this.$message.info('请先播放一首歌曲');
+                    return;
+                }
+                this.showLyricDialog = true;
+                this.getMusicLrc();
+            },
+            //获取歌词
+            getMusicLrc() {
+                if (this.curId === 0) return;
+                this.$http.get('lyric', {params: {id: this.curId}}).then(res => {
+                    if (res.data.lrc && res.data.lrc.lyric) {
+                        this.currentLyric = res.data.lrc.lyric;
+                        this.createLrcObj(this.currentLyric);
+                    } else {
+                        this.lrcObject = [{t: '0.000', c: '暂无歌词'}];
+                    }
+                }).catch(err => {
+                    console.error('获取歌词失败:', err);
+                    this.lrcObject = [{t: '0.000', c: '暂无歌词'}];
+                });
+            },
+            //解析歌词
+            createLrcObj(lrc) {
+                var oLRC = {
+                    ms: [] //歌词数组{t:时间,c:歌词}
+                };
+                if (!lrc || lrc.length === 0) {
+                    this.lrcObject = [{t: '0.000', c: '暂无歌词'}];
+                    return;
+                }
+                var lrcs = lrc.split('\n');//用回车拆分成数组
+                for (var i in lrcs) {//遍历歌词数组
+                    lrcs[i] = lrcs[i].replace(/(^\s*)|(\s*$)/g, ""); //去除前后空格
+                    var t = lrcs[i].substring(lrcs[i].indexOf("[") + 1, lrcs[i].indexOf("]"));//取[]间的内容
+                    var s = t.split(":");//分离:前后文字
+                    if (isNaN(parseInt(s[0]))) { //不是数值
+                        for (var i in oLRC) {
+                            if (i != "ms" && i == s[0].toLowerCase()) {
+                                oLRC[i] = s[1];
+                            }
+                        }
+                    } else { //是数值
+                        var arr = lrcs[i].match(/\[(\d+:.+?)\]/g);//提取时间字段，可能有多个
+                        var start = 0;
+                        for (var k in arr) {
+                            start += arr[k].length; //计算歌词位置
+                        }
+                        var content = lrcs[i].substring(start);//获取歌词内容
+                        for (var k in arr) {
+                            var t = arr[k].substring(1, arr[k].length - 1);//取[]间的内容
+                            var s = t.split(":");//分离:前后文字
+                            oLRC.ms.push({//对象{t:时间,c:歌词}加入ms数组
+                                t: (parseFloat(s[0]) * 60 + parseFloat(s[1])).toFixed(3),
+                                c: content === '' ? '..............' : content
+                            });
+                        }
+                    }
+                }
+                oLRC.ms.sort(function (a, b) {//按时间顺序排序
+                    return a.t - b.t;
+                });
+                this.lrcObject = oLRC.ms;
+                this.lyricIndex = 0;
+            },
+            //更新歌词高亮
+            updateLyricIndex() {
+                if (this.lrcObject.length === 0) return;
+                for (let i = 0; i < this.lrcObject.length; i++) {
+                    if (this.musicDuration <= parseFloat(this.lrcObject[i].t)) {
+                        if (this.lyricIndex === i - 1) {
+                            break;
+                        }
+                        this.lyricIndex = i - 1;
+                        if (this.lyricIndex < 0) {
+                            this.lyricIndex = 0;
+                        }
+                        break;
+                    }
+                }
             }
         },
         components: {
@@ -774,5 +914,79 @@ import { initUsers, login, register, logout as logoutService } from '../utils/us
 
     /deep/ .el-dialog__title {
         float: left;
+    }
+
+    // 歌词面板样式
+    .lyric-container {
+        max-height: 500px;
+        overflow: hidden;
+    }
+
+    .song-info {
+        display: flex;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid #e8e8e8;
+    }
+
+    .song-cover {
+        width: 80px;
+        height: 80px;
+        border-radius: 8px;
+        margin-right: 15px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .song-details {
+        flex: 1;
+    }
+
+    .song-name {
+        font-size: 18px;
+        font-weight: 600;
+        color: #303133;
+        margin: 0 0 5px 0;
+    }
+
+    .song-artist {
+        font-size: 14px;
+        color: #909399;
+        margin: 0;
+    }
+
+    .lyric-scroll {
+        height: 350px;
+        overflow-y: auto;
+        position: relative;
+    }
+
+    .lyric-scroll ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        transition: margin-top 0.3s ease;
+    }
+
+    .lyric-line {
+        padding: 10px 0;
+        font-size: 16px;
+        line-height: 1.8;
+        color: #606266;
+        text-align: center;
+        transition: all 0.3s ease;
+    }
+
+    .lyric-line.active {
+        color: #c62f2f;
+        font-weight: 600;
+        font-size: 18px;
+        transform: scale(1.05);
+    }
+
+    // 歌词按钮悬停效果
+    .lyric-btn:hover {
+        background-color: #f5f7fa;
+        color: #c62f2f;
     }
 </style>

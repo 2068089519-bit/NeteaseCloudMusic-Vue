@@ -73,6 +73,44 @@
                 <p style="margin-bottom: 10px;font-size: 22px;">最新音乐</p>
             </el-row>
 
+            <!--快捷入口区域-->
+            <el-row style="margin-top: 25px;margin-bottom: 25px;">
+                <el-col :span="24">
+                    <div class="quick-entry">
+                        <div class="entry-item" @click="toRecommendSongs">
+                            <div class="entry-icon daily-recommend">
+                                <i class="el-icon-date"></i>
+                            </div>
+                            <span class="entry-text">每日推荐</span>
+                        </div>
+                        <div class="entry-item" @click="toMusicRank">
+                            <div class="entry-icon rank">
+                                <i class="el-icon-trophy"></i>
+                            </div>
+                            <span class="entry-text">排行榜</span>
+                        </div>
+                        <div class="entry-item" @click="toMusicListPage">
+                            <div class="entry-icon playlist">
+                                <i class="el-icon-collection"></i>
+                            </div>
+                            <span class="entry-text">歌单</span>
+                        </div>
+                        <div class="entry-item" @click="toSingerList">
+                            <div class="entry-icon singer">
+                                <i class="el-icon-user"></i>
+                            </div>
+                            <span class="entry-text">歌手</span>
+                        </div>
+                        <div class="entry-item" @click="toVideoPage">
+                            <div class="entry-icon video">
+                                <i class="el-icon-video-camera"></i>
+                            </div>
+                            <span class="entry-text">视频</span>
+                        </div>
+                    </div>
+                </el-col>
+            </el-row>
+
             <!--最新音乐-->
             <el-row style="margin-top: 25px;">
                 <!--加载状态-->
@@ -146,6 +184,37 @@
                 </el-col>
             </el-row>
 
+            <!--推荐MV模块-->
+            <el-row style="margin-top: 40px;border-bottom: 2px solid rgb(230,230,230)">
+                <p style="margin-bottom: 10px;font-size: 22px;">推荐MV</p>
+            </el-row>
+            <el-row :gutter="20" style="margin-top: 25px;">
+                <el-col :span="6" v-for="(item,index) in mvList" style="margin-top: 20px;" :key="index">
+                    <div class="mv-card" @click="toMvDetailPage(item.id)">
+                        <div class="mv-cover">
+                            <el-image :src="item.cover" fit="cover" class="mv-cover-img">
+                                <div slot="placeholder" class="image-slot">
+                                    <i class="el-icon-picture"></i>
+                                </div>
+                            </el-image>
+                            <div class="mv-play-overlay">
+                                <i class="el-icon-video-play" style="font-size: 36px;color: white;"></i>
+                            </div>
+                            <div class="mv-stats">
+                                <span class="mv-stat-item">
+                                    <i class="el-icon-view"></i>
+                                    {{formatPlayCount(item.playCount)}}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="mv-info">
+                            <h3 class="mv-title">{{item.name}}</h3>
+                            <p class="mv-artist">{{item.artistName}}</p>
+                        </div>
+                    </div>
+                </el-col>
+            </el-row>
+
         </el-main>
     </el-container>
 </template>
@@ -167,7 +236,11 @@
                 //最新音乐的推送列表
                 newMusicList: [],
                 //最新音乐加载状态
-                newMusicLoading: true
+                newMusicLoading: true,
+                //推荐MV列表
+                mvList: [],
+                //MV加载状态
+                mvLoading: true
 
             }
         },
@@ -181,6 +254,8 @@
             this.getPrivateList()
             //获取最新音乐的推送信息
             this.getNewMusicList()
+            //获取推荐MV
+            this.getMvList()
         },
         methods: {
             //获取轮播图数据
@@ -307,6 +382,46 @@
                 if (artistId) {
                     this.$router.push('/singer/' + artistId)
                 }
+            },
+            //获取推荐MV列表
+            getMvList() {
+                this.mvLoading = true
+                this.$http.get('/mv/first', {params: {limit: 8}}).then(res => {
+                    this.mvList = res.data.data || []
+                    this.mvLoading = false
+                }).catch(err => {
+                    console.error('获取MV列表失败:', err)
+                    this.mvList = []
+                    this.mvLoading = false
+                })
+            },
+            //跳转到MV详情页
+            toMvDetailPage(id) {
+                this.$router.push('/toVideoPage/' + id)
+            },
+            //格式化播放量
+            formatPlayCount(playCount) {
+                if (!playCount) return '0'
+                if (playCount >= 10000) {
+                    return (playCount / 10000).toFixed(0) + '万'
+                }
+                return playCount.toString()
+            },
+            //快捷入口跳转方法
+            toRecommendSongs() {
+                this.$message.info('每日推荐功能开发中...')
+            },
+            toMusicRank() {
+                this.$router.push('/musicRank')
+            },
+            toMusicListPage() {
+                this.$router.push('/musicListPage')
+            },
+            toSingerList() {
+                this.$router.push('/singerList')
+            },
+            toVideoPage() {
+                this.$router.push('/video')
             }
         }
     }
@@ -321,5 +436,169 @@
 
     h1 {
         font-weight: 500;
+    }
+
+    // 快捷入口样式
+    .quick-entry {
+        display: flex;
+        justify-content: flex-start;
+        gap: 30px;
+        padding: 20px 0;
+    }
+
+    .entry-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+
+        &:hover {
+            transform: translateY(-5px);
+        }
+
+        &:hover .entry-icon {
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+    }
+
+    .entry-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 10px;
+        transition: all 0.3s ease;
+
+        i {
+            font-size: 28px;
+            color: white;
+        }
+    }
+
+    .daily-recommend {
+        background: linear-gradient(135deg, #ff6b6b, #ff8e8e);
+    }
+
+    .rank {
+        background: linear-gradient(135deg, #feca57, #ffd93d);
+    }
+
+    .playlist {
+        background: linear-gradient(135deg, #54a0ff, #74b9ff);
+    }
+
+    .singer {
+        background: linear-gradient(135deg, #5f27cd, #9b59b6);
+    }
+
+    .video {
+        background: linear-gradient(135deg, #00d2d3, #48dbfb);
+    }
+
+    .entry-text {
+        font-size: 14px;
+        color: #303133;
+        font-weight: 500;
+    }
+
+    // MV卡片样式
+    .mv-card {
+        cursor: pointer;
+        border-radius: 12px;
+        overflow: hidden;
+        background: white;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        transition: all 0.3s ease;
+
+        &:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+        }
+    }
+
+    .mv-cover {
+        position: relative;
+        width: 100%;
+        padding-top: 56.25%;
+        overflow: hidden;
+    }
+
+    .mv-cover-img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .image-slot {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+        height: 100%;
+        background: #f5f7fa;
+        color: #909399;
+        font-size: 30px;
+    }
+
+    .mv-play-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.3);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+
+        .mv-card:hover & {
+            opacity: 1;
+        }
+    }
+
+    .mv-stats {
+        position: absolute;
+        bottom: 8px;
+        right: 8px;
+    }
+
+    .mv-stat-item {
+        background: rgba(0, 0, 0, 0.6);
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .mv-info {
+        padding: 12px;
+    }
+
+    .mv-title {
+        font-size: 14px;
+        font-weight: 500;
+        color: #303133;
+        margin: 0 0 5px 0;
+        line-height: 1.5;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .mv-artist {
+        font-size: 12px;
+        color: #909399;
+        margin: 0;
     }
 </style>
