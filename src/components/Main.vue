@@ -181,12 +181,12 @@
                 :visible.sync="loginDialogVisible"
                 width="30%" @close="handleLoginDialogClosed">
             <div>
-                <img src="imgs/phone.png" style="display: block;margin: 0 auto" alt="">
+                <h3 style="text-align: center;margin-bottom: 20px;color: #c62f2f;">用户登录</h3>
                 <el-form :model="loginInfo" :rules="loginInfoRules" ref="loginInfoRuleForm" style="margin-top: 25px;">
 
                     <el-form-item prop="phone">
                         <el-input style="display: block;margin:0 auto;width: 60%" prefix-icon="el-icon-user"
-                                  v-model="loginInfo.phone" placeholder="请输入手机号"></el-input>
+                                  v-model="loginInfo.phone" placeholder="请输入手机号/用户名"></el-input>
 
                     </el-form-item>
 
@@ -199,6 +199,54 @@
                 <el-button @click="loginMusic" type="danger"
                            style="background-color: red;width: 60%;display: block;margin: 0 auto">登录
                 </el-button>
+                <div style="text-align: center;margin-top: 15px;">
+                    <span style="color: gray;font-size: 13px;">还没有账号？</span>
+                    <el-button type="text" @click="switchToRegister" style="color: #c62f2f;">立即注册</el-button>
+                </div>
+                <div style="text-align: center;margin-top: 10px;">
+                    <span style="color: #999;font-size: 12px;">默认管理员账号: admin / 密码: admin123</span>
+                </div>
+            </div>
+
+        </el-dialog>
+
+        <!--注册界面的弹出-->
+        <el-dialog
+                :visible.sync="registerDialogVisible"
+                width="30%" @close="handleRegisterDialogClosed">
+            <div>
+                <h3 style="text-align: center;margin-bottom: 20px;color: #c62f2f;">用户注册</h3>
+                <el-form :model="registerInfo" :rules="registerInfoRules" ref="registerInfoRuleForm" style="margin-top: 25px;">
+
+                    <el-form-item prop="phone">
+                        <el-input style="display: block;margin:0 auto;width: 60%" prefix-icon="el-icon-user"
+                                  v-model="registerInfo.phone" placeholder="请输入手机号/用户名"></el-input>
+                    </el-form-item>
+
+                    <el-form-item prop="nickname">
+                        <el-input style="display: block;margin:0 auto;width: 60%" prefix-icon="el-icon-user-solid"
+                                  v-model="registerInfo.nickname" placeholder="请输入昵称"></el-input>
+                    </el-form-item>
+
+                    <el-form-item prop="password">
+                        <el-input style="display: block;margin:0 auto;width: 60%" show-password
+                                  prefix-icon="el-icon-lock" v-model="registerInfo.password" type="password"
+                                  placeholder="请输入密码"></el-input>
+                    </el-form-item>
+
+                    <el-form-item prop="confirmPassword">
+                        <el-input style="display: block;margin:0 auto;width: 60%" show-password
+                                  prefix-icon="el-icon-lock" v-model="registerInfo.confirmPassword" type="password"
+                                  placeholder="请确认密码"></el-input>
+                    </el-form-item>
+                </el-form>
+                <el-button @click="registerUser" type="danger"
+                           style="background-color: red;width: 60%;display: block;margin: 0 auto">注册
+                </el-button>
+                <div style="text-align: center;margin-top: 15px;">
+                    <span style="color: gray;font-size: 13px;">已有账号？</span>
+                    <el-button type="text" @click="switchToLogin" style="color: #c62f2f;">立即登录</el-button>
+                </div>
             </div>
 
         </el-dialog>
@@ -208,8 +256,31 @@
 
 <script>
 import SearchPage from "./findMusic/search/SearchPage";
+import { initUsers, login, register, logout as logoutService } from '../utils/userService';
+
     export default {
         data() {
+            const validatePass = (rule, value, callback) => {
+                if (value === '') {
+                    callback(new Error('请输入密码'));
+                } else {
+                    if (this.registerInfo.confirmPassword !== '') {
+                        this.$refs.registerInfoRuleForm.validateField('confirmPassword');
+                    }
+                    callback();
+                }
+            };
+
+            const validatePass2 = (rule, value, callback) => {
+                if (value === '') {
+                    callback(new Error('请再次输入密码'));
+                } else if (value !== this.registerInfo.password) {
+                    callback(new Error('两次输入密码不一致!'));
+                } else {
+                    callback();
+                }
+            };
+
             return {
                 //播放音乐的链接
                 musicUrl: '',
@@ -259,6 +330,35 @@ import SearchPage from "./findMusic/search/SearchPage";
                         {required: true, message: ' ', trigger: 'blur'}
                     ]
                 },
+                //展示注册的对话框
+                registerDialogVisible: false,
+                //注册的信息
+                registerInfo: {
+                    phone: '',
+                    nickname: '',
+                    password: '',
+                    confirmPassword: ''
+                },
+                //注册的校验规则
+                registerInfoRules: {
+                    phone: [
+                        { required: true, message: '请输入手机号/用户名', trigger: 'blur' },
+                        { min: 2, max: 20, message: '长度在 2 到 20 个字符', trigger: 'blur' }
+                    ],
+                    nickname: [
+                        { required: true, message: '请输入昵称', trigger: 'blur' },
+                        { min: 1, max: 20, message: '长度在 1 到 20 个字符', trigger: 'blur' }
+                    ],
+                    password: [
+                        { required: true, message: '请输入密码', trigger: 'blur' },
+                        { min: 6, max: 20, message: '长度在 6 到 20 个字符', trigger: 'blur' },
+                        { validator: validatePass, trigger: 'blur' }
+                    ],
+                    confirmPassword: [
+                        { required: true, message: '请确认密码', trigger: 'blur' },
+                        { validator: validatePass2, trigger: 'blur' }
+                    ]
+                },
                 //当前用户的用户信息
                 currentUserInfo: window.localStorage.getItem('currentUserInfo') === 'null' ? null : JSON.parse(window.localStorage.getItem('currentUserInfo')),
                 //当前用户的歌单
@@ -276,6 +376,8 @@ import SearchPage from "./findMusic/search/SearchPage";
             }
         },
         created() {
+            //初始化用户数据（创建默认管理员账户）
+            initUsers();
             //用户已登录
             if (this.currentUserInfo !== null) {
                 this.getUserPrivatePlayList()
@@ -430,46 +532,92 @@ import SearchPage from "./findMusic/search/SearchPage";
             handleLogin() {
                 this.loginDialogVisible = true
             },
+            //切换到注册界面
+            switchToRegister() {
+                this.loginDialogVisible = false;
+                this.registerDialogVisible = true;
+            },
+            //切换到登录界面
+            switchToLogin() {
+                this.registerDialogVisible = false;
+                this.loginDialogVisible = true;
+            },
             //点击登录
             loginMusic() {
                 this.$refs.loginInfoRuleForm.validate(valid => {
-                    if (!valid) return this.$message.error('请填写正确的信息')
-                    this.$http.get('login/cellphone', {params: this.loginInfo}).then(res => {
-                        if (res.status !== 200) return this.$message.error('登陆失败,请检查登录信息!')
+                    if (!valid) return this.$message.error('请填写正确的信息');
+                    
+                    const result = login(this.loginInfo.phone, this.loginInfo.password);
+                    if (result.success) {
                         //保存cookie的信息
-                        window.localStorage.setItem('musicCookie', res.data.cookie)
+                        window.localStorage.setItem('musicCookie', result.cookie);
                         //保存用户信息,退出时删除
-                        window.localStorage.setItem('currentUserInfo', JSON.stringify(res.data.profile))
+                        window.localStorage.setItem('currentUserInfo', JSON.stringify(result.user));
                         //放入用户的信息
-                        this.currentUserInfo = res.data.profile
+                        this.currentUserInfo = result.user;
 
-                        this.getUserPrivatePlayList()
+                        this.getUserPrivatePlayList();
 
                         //隐藏弹窗
-                        this.loginDialogVisible = false
-                    })
+                        this.loginDialogVisible = false;
+                        
+                        this.$message.success('登录成功！欢迎回来，' + result.user.nickname);
+                    } else {
+                        this.$message.error(result.message);
+                    }
+                })
+            },
+            //点击注册
+            registerUser() {
+                this.$refs.registerInfoRuleForm.validate(valid => {
+                    if (!valid) return;
+                    
+                    const result = register(
+                        this.registerInfo.phone,
+                        this.registerInfo.password,
+                        this.registerInfo.nickname
+                    );
+                    
+                    if (result.success) {
+                        this.$message.success('注册成功！请使用新账号登录');
+                        this.handleRegisterDialogClosed();
+                        this.switchToLogin();
+                    } else {
+                        this.$message.error(result.message);
+                    }
                 })
             },
             //查询用户私人歌单
             getUserPrivatePlayList() {
-                this.$http.get('user/playlist', {params: {uid: this.currentUserInfo.userId}}).then(r => {
-                    this.currentUserPlayList = r.data.playlist
-                })
+                if (this.currentUserInfo && this.currentUserInfo.userId) {
+                    this.$http.get('user/playlist', {params: {uid: this.currentUserInfo.userId}}).then(r => {
+                        this.currentUserPlayList = r.data.playlist
+                    }).catch(err => {
+                        console.log('获取用户歌单失败，可能是模拟用户');
+                        this.currentUserPlayList = [];
+                    });
+                }
             },
             //重设登录框的表单信息
             handleLoginDialogClosed() {
                 this.$refs.loginInfoRuleForm.resetFields();
             },
+            //重设注册框的表单信息
+            handleRegisterDialogClosed() {
+                if (this.$refs.registerInfoRuleForm) {
+                    this.$refs.registerInfoRuleForm.resetFields();
+                }
+            },
             //退出登录
             logout() {
-                this.$http.get('logout').then(res => {
-                    //当前用户信息设置为null
-                    this.currentUserInfo = null
-                    //存储用户信息的localstorage设置为null
-                    window.localStorage.setItem('currentUserInfo', null)
-                    //查询出来的用户私人歌单设置为空
-                    this.currentUserPlayList = []
-                })
+                logoutService();
+                //当前用户信息设置为null
+                this.currentUserInfo = null
+                //存储用户信息的localstorage设置为null
+                window.localStorage.setItem('currentUserInfo', null)
+                //查询出来的用户私人歌单设置为空
+                this.currentUserPlayList = []
+                this.$message.success('已退出登录');
             },
             //点击切换当前用户歌单的歌单id
             changePlaylistId(playListId) {
